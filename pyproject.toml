@@ -1,0 +1,38 @@
+[project]
+name = "three-d-reconstruct"
+version = "0.1.0"
+description = "3D Reconstruction from 2D Photographs"
+readme = "README.md"
+authors = [
+    { name = "minhanhphammm514", email = "minhanhphammm514@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "opencv-python>=5.1.0.95",
+    "pandas>=3.1.2",
+    "scipy>=1.18.1",
+    "tqdm>=4.70.1",
+]
+
+[project.scripts]
+three-d-reconstruct = "three_d_reconstruct.reconstruct_3d_cli:main"
+three-d-reconstruct-view = "three_d_reconstruct.view_3d_cli:main"
+
+[project.optional-dependencies]
+visualization = [
+    "open3d>=0.20.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.13,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "jupyter>=1.1.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
