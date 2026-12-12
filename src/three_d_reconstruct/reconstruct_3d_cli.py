@@ -22,10 +22,10 @@ def parse_args():
     )
 
     parser.add_argument(
-        "--output",
+        "--output-root",
         type=Path,
-        default=Path("outputs/reconstruction.ply"),
-        help="Output point cloud file (.ply)."
+        default=Path("outputs"),
+        help="Root directory for reconstruction outputs."
     )
 
     # Frame selection
@@ -144,6 +144,49 @@ def load_frames(data_dir, frame_step=5, max_frames=None):
     return frames
 
 
+def create_run_directory(output_root, data_dir):
+    """Create a unique output directory based on the recording name."""
+
+    output_root = Path(output_root)
+    output_root.mkdir(parents=True, exist_ok=True)
+
+    base_name = Path(data_dir).name
+    candidate = output_root / base_name
+
+    index = 2
+
+    while candidate.exists() and any(candidate.iterdir()):
+        candidate = output_root / f"{base_name} ({index})"
+        index += 1
+
+    candidate.mkdir(parents=True, exist_ok=True)
+
+    return candidate
+
+
+def save_configuration(args, run_dir):
+    """Save the complete CLI configuration to a text file."""
+
+    config_path = run_dir / "configuration.txt"
+
+    with open(config_path, "w", encoding="utf-8") as f:
+        f.write("3D Reconstruction Configuration\n")
+        f.write("=" * 40 + "\n\n")
+
+        for key, value in vars(args).items():
+            f.write(f"{key}: {value}\n")
+
+        f.write(f"\nOutput directory: {run_dir.resolve()}\n")
+        f.write(
+            f"Point cloud: {(run_dir / 'reconstruction.ply').resolve()}\n"
+        )
+        f.write(
+            f"Depth maps: {(run_dir / 'depth_maps').resolve()}\n"
+        )
+
+    print(f"Configuration saved to: {config_path}")
+
+
 def run_pipeline(args):
 
     # 1. Load RGB frames and camera poses
@@ -154,6 +197,20 @@ def run_pipeline(args):
         frame_step=args.frame_step,
         max_frames=args.max_frames
     )
+
+    run_dir = create_run_directory(
+        args.output_root,
+        args.data_dir
+    )
+
+    depth_maps_dir = run_dir / "depth_maps"
+    depth_maps_dir.mkdir(parents=True, exist_ok=True)
+
+    output_path = run_dir / "reconstruction.ply"
+
+    save_configuration(args, run_dir)
+
+    print(f"\nOutput directory: {run_dir.resolve()}")
 
     # 2. Initialize photo-consistency scorer
     print("\n[2/4] Initializing depth estimation...")
@@ -183,7 +240,8 @@ def run_pipeline(args):
         pixel_step=args.pixel_step,
         abs_tol=args.abs_tol,
         rel_tol=args.rel_tol,
-        min_consistent_views=args.min_consistent_views
+        min_consistent_views=args.min_consistent_views,
+        depth_maps_dir=depth_maps_dir
     )
 
     print(f"\nReconstructed points: {len(all_points):,}")
@@ -205,11 +263,9 @@ def run_pipeline(args):
     if args.voxel_size > 0:
         display.downsample(voxel_size=args.voxel_size)
 
-    args.output.parent.mkdir(parents=True, exist_ok=True)
+    display.save(str(output_path))
 
-    display.save(str(args.output))
-
-    print(f"Point cloud saved to: {args.output.resolve()}")
+    print(f"Point cloud saved to: {output_path.resolve()}")
 
     if not args.no_display:
         display.display()

@@ -10,8 +10,9 @@ The project uses ARKit camera poses and intrinsic parameters to estimate depth m
 3DReconstruct/
 ├── data/                       # Input recording folders
 ├── notebooks/                  # Experiments
-├── outputs/                    # Reconstructed point clouds
+├── outputs/                    # Reconstruction results
 ├── scripts/                    # Utility scripts
+│   └── inspect_depth_maps.py
 ├── src/
 │   ├── three_d_inference/
 │   └── three_d_reconstruct/
@@ -79,11 +80,22 @@ uv run three-d-reconstruct data/recording \
     --num-neighbors 4
 ```
 
-The reconstructed point cloud is saved by default to:
+Each reconstruction run is saved in a dedicated output directory named after the input recording:
 
 ```text
-outputs/reconstruction.ply
+outputs/
+└── recording/
+    ├── configuration.txt
+    ├── reconstruction.ply
+    └── depth_maps/
+        ├── frame_000000.npy
+        ├── frame_000002.npy
+        └── ...
 ```
+
+The configuration file records the parameters used for the reconstruction, and individual depth maps are saved as NumPy arrays.
+
+If an output directory with the same name already exists and is not empty, a numbered directory is created instead (e.g. `recording (2)`, `recording (3)`).
 
 Use `--help` to see all available parameters:
 
@@ -91,18 +103,38 @@ Use `--help` to see all available parameters:
 uv run three-d-reconstruct --help
 ```
 
-### 3. Visualize an existing point cloud
+### 3. Inspect estimated depth maps
+
+To list the saved depth maps and their statistics:
+
+```bash
+uv run python scripts/inspect_depth_maps.py outputs/recording/depth_maps --list
+```
+
+To inspect a particular depth map:
+
+```bash
+uv run python scripts/inspect_depth_maps.py outputs/recording/depth_maps --frame-index 50
+```
+
+To save its visualization:
+
+```bash
+uv run python scripts/inspect_depth_maps.py outputs/recording/depth_maps --frame-index 50 --save outputs/depth_map_50.png
+```
+
+### 4. Visualize an existing point cloud
 
 To open a previously saved PLY file:
 
 ```bash
-uv run three-d-reconstruct-view outputs/reconstruction.ply
+uv run three-d-reconstruct-view outputs/recording/reconstruction.ply
 ```
 
 To display the world coordinate frame:
 
 ```bash
-uv run three-d-reconstruct-view outputs/reconstruction.ply --coordinate-frame
+uv run three-d-reconstruct-view outputs/recording/reconstruction.ply --coordinate-frame
 ```
 
 Use `--help` to see the available visualization options:
@@ -113,6 +145,10 @@ uv run three-d-reconstruct-view --help
 
 ## Output
 
-The pipeline produces a colored 3D point cloud in PLY format, containing 3D coordinates and corresponding RGB colors.
+The pipeline produces:
 
-The output can be visualized using Open3D, CloudCompare, or MeshLab.
+- **Depth maps:** Floating-point depth estimates saved as `.npy` files.
+- **Configuration:** A text file recording the reconstruction parameters.
+- **Point cloud:** A colored 3D point cloud in PLY format, containing 3D coordinates and corresponding RGB colors.
+
+The point cloud can be visualized using Open3D, CloudCompare, or MeshLab.

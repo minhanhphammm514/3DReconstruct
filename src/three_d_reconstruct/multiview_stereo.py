@@ -1,6 +1,8 @@
 import numpy as np
 from scipy.spatial import cKDTree
 from tqdm.auto import tqdm
+from pathlib import Path
+import numpy as np
 
 class MultiViewStereo:
     """
@@ -249,7 +251,12 @@ class MultiViewStereo:
     def mvs(self, 
             neighbor_offsets = 2, num_neighbors = 4,
             min_depth=0.1, max_depth=1.0, num_searches=200, pixel_step=8,
-            abs_tol=0.03, rel_tol=0.05, min_consistent_views=2):
+            abs_tol=0.03, rel_tol=0.05, min_consistent_views=2,
+            depth_maps_dir=None):
+
+        if depth_maps_dir is not None:
+            depth_maps_dir = Path(depth_maps_dir)
+            depth_maps_dir.mkdir(parents=True, exist_ok=True)
 
         # Compute a depth map for each frame based on their neighbors
         current_frame_idx = 0
@@ -290,6 +297,12 @@ class MultiViewStereo:
                     num_searches,
                     pixel_step
                 )
+
+                if depth_maps_dir is not None:
+                    np.save(
+                        depth_maps_dir / f"frame_{current_frame_idx:06d}.npy",
+                        self.depth_maps[current_frame_idx]
+                    )
 
                 if self.debug:
                     depth_map = self.depth_maps[current_frame_idx]

@@ -37,7 +37,7 @@ class ZNCCSquarePhotoConsistency(PhotoConsistency):
         self.patch_size = patch_size
         self.half = patch_size // 2
         self.eps = eps
-        self.zncc_threshold = zncc_threshold
+        self.threshold = zncc_threshold
 
     def preprocess_imgs(self, frames):
         processed_frames = []
@@ -194,7 +194,8 @@ class ZNCCSquarePhotoConsistency(PhotoConsistency):
             patches2[valid[valid2]]
         )
 
-        scores[scores < self.zncc_threshold] = np.nan
+        # Change to: thresholding after computing avg score of one depth candidate
+        # scores[scores < self.threshold] = np.nan
 
         return scores
 

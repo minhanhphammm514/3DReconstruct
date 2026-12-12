@@ -128,8 +128,13 @@ class DepthEstimation:
             best_idx
         ]
 
+        best_scores = scores[np.arange(len(best_idx)), best_idx]
+
         # Mark pixels without valid depth hypotheses
-        has_valid_depth = np.any(valid, axis=1)
+        has_valid_depth = (
+            (score_count >= 2).any(axis=1)
+            & (best_scores >= self.scorer.threshold)
+        )
         best_depths[~has_valid_depth] = np.nan
 
         # Restore sampled image dimensions
