@@ -4,18 +4,24 @@ A Python implementation of a classical Multi-View Stereo (MVS) pipeline for reco
 
 The project uses ARKit camera poses and intrinsic parameters to estimate depth maps through plane-sweep stereo and ZNCC-based photometric consistency. The resulting depth maps are geometrically validated and fused into a colored 3D point cloud.
 
+An additional inference pipeline provides point-cloud clustering, object counting, and object distance and dimension estimation using Oriented Bounding Boxes (OBBs).
+
 ## Project Structure
 
 ```text
 3DReconstruct/
 ├── data/                       # Input recording folders
 ├── notebooks/                  # Experiments
-├── outputs/                    # Reconstruction results
+├── outputs/                    # Reconstruction and inference results
 ├── scripts/                    # Utility scripts
-│   └── inspect_depth_maps.py
+│   ├── inspect_depth_maps.py
+│   └── visualize_cluster_bbox.py
 ├── src/
 │   ├── three_d_inference/
+│   │   ├── distance_estimation.py
+│   │   └── objects_count.py
 │   └── three_d_reconstruct/
+│       ├── __init__.py
 │       ├── sensored_structure.py
 │       ├── photo_consistency.py
 │       ├── depth_estimation.py
@@ -24,6 +30,8 @@ The project uses ARKit camera poses and intrinsic parameters to estimate depth m
 │       ├── reconstruct_3d_cli.py
 │       └── view_3d_cli.py
 ├── tests/
+├── .gitignore
+├── .python-version
 ├── pyproject.toml
 ├── uv.lock
 └── README.md
@@ -159,6 +167,20 @@ Use `--help` to see the available visualization options:
 uv run three-d-reconstruct-view --help
 ```
 
+### 5. Point-cloud inference
+
+The `three_d_inference` package provides additional processing of the reconstructed point cloud.
+
+Its functionality includes:
+
+- **Object counting:** Identify and count separate objects in the reconstructed point cloud through clustering.
+- **Distance estimation:** Estimate camera-relative distances to reconstructed objects using a selected ARKit camera pose.
+- **Dimension estimation:** Calculate the spatial dimensions of each reconstructed cluster using an Oriented Bounding Box (OBB).
+
+The OBB provides three oriented extents that describe the reconstructed cluster's spatial dimensions. These are estimates based on the available point cloud and may differ from the object's true physical dimensions.
+
+The distance estimation results include the cluster geometry, OBB, camera-relative measurements, and corresponding visualizations.
+
 ## Output
 
 The pipeline produces:
@@ -166,5 +188,8 @@ The pipeline produces:
 - **Depth maps:** Floating-point depth estimates saved as `.npy` files.
 - **Configuration:** A text file recording the reconstruction parameters, including the selected photo-consistency scorer.
 - **Point cloud:** A colored 3D point cloud in PLY format, containing 3D coordinates and corresponding RGB colors.
+- **Object clusters:** Individual point clouds representing detected clusters.
+- **Distance and dimension estimates:** Numerical measurements of reconstructed objects, including OBB dimensions and camera-relative distances.
+- **Visualizations:** 3D point-cloud and bounding-box visualizations, as well as 2D camera-view projections.
 
-The point cloud can be visualized using Open3D, CloudCompare, or MeshLab.
+The point clouds can be visualized using Open3D, CloudCompare, or MeshLab.
