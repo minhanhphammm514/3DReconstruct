@@ -133,6 +133,14 @@ def load_point_cloud(filepath):
 
     point_cloud = o3d.io.read_point_cloud(str(filepath))
 
+    # Remove invalid normals if present
+    if point_cloud.has_normals():
+        normals = np.asarray(point_cloud.normals)
+
+        if not np.all(np.isfinite(normals)) or np.allclose(normals, 0):
+            print("Warning: Invalid normals detected. Removing normals.")
+            point_cloud.normals = o3d.utility.Vector3dVector()
+
     if point_cloud.is_empty():
         raise ValueError("The input point cloud is empty.")
 

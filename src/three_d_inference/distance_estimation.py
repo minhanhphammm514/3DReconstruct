@@ -251,6 +251,14 @@ def estimate_cluster(
 
     pcd = o3d.io.read_point_cloud(str(cluster_path))
 
+    # Remove invalid normals if present
+    if pcd.has_normals():
+        normals = np.asarray(pcd.normals)
+
+        if not np.all(np.isfinite(normals)) or np.allclose(normals, 0):
+            print("Warning: Invalid normals detected. Removing normals.")
+            pcd.normals = o3d.utility.Vector3dVector()
+
     points = np.asarray(pcd.points)
     colors = np.asarray(pcd.colors)
 

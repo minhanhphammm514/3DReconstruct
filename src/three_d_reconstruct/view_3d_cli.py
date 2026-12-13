@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 
 import open3d as o3d
+import numpy as np
 
 
 def parse_args():
@@ -53,6 +54,14 @@ def main():
     print(f"Loading point cloud: {args.input}")
 
     pcd = o3d.io.read_point_cloud(str(args.input))
+
+    # Remove invalid normals if present
+    if pcd.has_normals():
+        normals = np.asarray(pcd.normals)
+
+        if not np.all(np.isfinite(normals)) or np.allclose(normals, 0):
+            print("Warning: Invalid normals detected. Removing normals.")
+            pcd.normals = o3d.utility.Vector3dVector()
 
     if len(pcd.points) == 0:
         raise ValueError("The point cloud is empty or could not be loaded.")
