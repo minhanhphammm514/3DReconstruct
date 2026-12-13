@@ -3,7 +3,12 @@ import argparse
 from pathlib import Path
 
 from .sensored_structure import SensoredStructure
-from .photo_consistency import ZNCCSquarePhotoConsistency
+from .photo_consistency import (
+    ZNCCSquarePhotoConsistency,
+    ZNCCSquareRGBPhotoConsistency,
+    ZNCCWarpedPhotoConsistency,
+    ZNCCWarpedRGBPhotoConsistency,
+)
 from .depth_estimation import DepthEstimation
 from .multiview_stereo import MultiViewStereo
 from .three_d_display import ThreeDDisplay
@@ -44,6 +49,19 @@ def parse_args():
     )
 
     # Photo-consistency
+    parser.add_argument(
+        "--scorer",
+        type=str,
+        choices=[
+            "grayscale",
+            "rgb",
+            "warped-grayscale",
+            "warped-rgb",
+        ],
+        default="grayscale",
+        help="Photo-consistency method to use. Default: grayscale."
+    )
+
     parser.add_argument(
         "--patch-size",
         type=int,
@@ -111,6 +129,24 @@ def parse_args():
     )
 
     return parser.parse_args()
+
+
+def create_scorer(args):
+    """Create the selected photo-consistency scorer."""
+
+    scorer_classes = {
+        "grayscale": ZNCCSquarePhotoConsistency,
+        "rgb": ZNCCSquareRGBPhotoConsistency,
+        "warped-grayscale": ZNCCWarpedPhotoConsistency,
+        "warped-rgb": ZNCCWarpedRGBPhotoConsistency,
+    }
+
+    scorer_class = scorer_classes[args.scorer]
+
+    return scorer_class(
+        patch_size=args.patch_size,
+        zncc_threshold=args.zncc_threshold
+    )
 
 
 def load_frames(data_dir, frame_step=5, max_frames=None):
@@ -215,10 +251,9 @@ def run_pipeline(args):
     # 2. Initialize photo-consistency scorer
     print("\n[2/4] Initializing depth estimation...")
 
-    scorer = ZNCCSquarePhotoConsistency(
-        patch_size=args.patch_size,
-        zncc_threshold=args.zncc_threshold
-    )
+    scorer = create_scorer(args)
+
+    print(f"Selected scorer: {args.scorer}")
 
     depth_estimator = DepthEstimation(scorer)
 

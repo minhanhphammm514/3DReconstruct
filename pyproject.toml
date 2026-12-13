@@ -19,6 +19,8 @@ dependencies = [
 [project.scripts]
 three-d-reconstruct = "three_d_reconstruct.reconstruct_3d_cli:main"
 three-d-reconstruct-view = "three_d_reconstruct.view_3d_cli:main"
+three-d-inference-count = "three_d_inference.objects_count:main"
+three-d-inference-distance = "three_d_inference.distance_estimation:main"
 
 [project.optional-dependencies]
 visualization = [

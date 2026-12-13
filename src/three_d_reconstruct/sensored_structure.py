@@ -51,14 +51,38 @@ class SensoredStructure:
         print("Duration:", total_frames / fps, "seconds")
 
         # Read pose for each frame
-        self.df = pd.read_csv(self.arkit_pose, skiprows=9)
-        self.df = self.df[
-            ["tx_m", "ty_m", "tz_m",
+        self.df = pd.read_csv(
+            self.arkit_pose,
+            skiprows=9,
+            comment="#"
+        )
+
+        if total_frames != len(self.df):
+            raise ValueError(
+                f"Video/pose count mismatch: "
+                f"{total_frames} video frames vs {len(self.df)} pose rows."
+            )
+
+        required_columns = [
+            "frame_index",
+            "record_slot",
+            "tx_m", "ty_m", "tz_m",
             "qw", "qx", "qy", "qz",
-            "fx_px", "fy_px", "cx_px", "cy_px"]
+            "fx_px", "fy_px", "cx_px", "cy_px"
         ]
-        print("Poses of the first 5 frames:")
-        print(self.df.head())
+
+        missing_columns = [
+            col for col in required_columns
+            if col not in self.df.columns
+        ]
+
+        if missing_columns:
+            raise ValueError(
+                f"Missing columns in arkit_pose.csv: {missing_columns}"
+            )
+
+        self.df = self.df[required_columns].copy()
+        self.df = self.df.dropna(subset=required_columns).reset_index(drop=True)
 
     def read_frame_and_pose(self, frame_idx):
         if not isinstance(frame_idx, (int, np.integer)):
@@ -66,11 +90,18 @@ class SensoredStructure:
 
         if frame_idx < 0 or frame_idx >= len(self.df):
             raise IndexError(f"Frame index {frame_idx} is outside the pose DataFrame")
-        
-        self.cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
-        img = self.cap.read()[1]
     
         row = self.df.iloc[frame_idx]
+
+        self.cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
+        success, img = self.cap.read()
+
+        if not success or img is None:
+            raise RuntimeError(
+                f"Could not read video frame {frame_idx} "
+                f"for pose row {frame_idx}."
+            )
+        
         K = np.array([
             [row["fx_px"], 0,            row["cx_px"]],
             [0,            row["fy_px"], row["cy_px"]],
