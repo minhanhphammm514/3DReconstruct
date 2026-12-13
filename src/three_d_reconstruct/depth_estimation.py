@@ -19,6 +19,43 @@ class DepthEstimation:
             depths[None, None, :],
             (H, W, num_searches)
         )
+    
+    def prepare_homographies(
+        self,
+        K_ref,
+        R_wc_ref,
+        C_w_ref,
+        neighbors
+    ):
+        # Stack parameters from all neighboring cameras
+        K_neighbors = np.stack([neighbor[1] for neighbor in neighbors])
+        R_wc_neighbors = np.stack([neighbor[2] for neighbor in neighbors])
+        C_w_neighbors = np.stack([neighbor[3] for neighbor in neighbors])
+
+        # Relative camera transformations for all neighbors
+        R_21 = np.swapaxes(R_wc_neighbors, 1, 2) @ R_wc_ref
+
+        t_21 = np.einsum(
+            "vji,vj->vi",
+            R_wc_neighbors,
+            C_w_ref - C_w_neighbors
+        )
+
+        # Precompute A and B:
+        # H(d) = A + B / d
+        K_ref_inv = np.linalg.inv(K_ref)
+
+        A = K_neighbors @ R_21 @ K_ref_inv
+
+        n = np.array([0.0, 0.0, 1.0])
+        n_K_inv = n @ K_ref_inv
+
+        B = (
+            np.einsum("vij,vj->vi", K_neighbors, t_21)[:, :, None]
+            * n_K_inv[None, None, :]
+        )
+
+        return A, B
 
     def estimate_depth(self, ref, neighbors, min_depth, max_depth, num_searches, pixel_step):
         assert len(neighbors) > 2
@@ -34,11 +71,7 @@ class DepthEstimation:
         )
 
         Hs, Ws = u.shape
-
-        # Generate candidates for sampled pixels
-        depth_candidates = self.generate_depth_candidates(
-            Hs, Ws, min_depth, max_depth, num_searches
-        )
+        num_pixels = Hs * Ws
 
         # Homogeneous pixel coordinates: (3, Hs*Ws)
         pixels = np.stack([
@@ -47,70 +80,96 @@ class DepthEstimation:
             np.ones(Hs * Ws)
         ])
 
-        # Depth candidates: (Hs*Ws, N)
-        depths = depth_candidates.reshape(-1, num_searches)
+        ref_pixels = pixels[:2].T
 
-        # Back-project into camera coordinates
-        rays = np.linalg.inv(K_ref) @ pixels
+        depths = np.linspace(
+            min_depth,
+            max_depth,
+            num_searches
+        )
 
-        P_c = rays.T[:, None, :] * depths[:, :, None] # (Hs*Ws, 1, 3) * (Hs*Ws, N, 1) = (Hs*Ws, N, 3)
+        A, B = self.prepare_homographies(
+            K_ref,
+            R_wc_ref,
+            C_w_ref,
+            neighbors
+        )
 
-        # Transform into world coordinates
-        P_w = P_c @ R_wc_ref.T + C_w_ref[None, None, :] # (Hs*Ws, N, 3)
+        # H(d) = A + B / d
+        #
+        # A:      (V, 1, 3, 3)
+        # B:      (V, 1, 3, 3)
+        # depths: (1, D, 1, 1)
+        #
+        # Result: (V, D, 3, 3)
+
+        homographies = (
+            A[:, None, :, :]
+            + B[:, None, :, :]
+            / depths[None, :, None, None]
+        )
 
         if self.debug:
-                print("P_c shape:", P_c.shape)
-                print("P_w shape:", P_w.shape)
+            print("A shape:", A.shape)
+            print("B shape:", B.shape)
+            print("Homographies shape:", homographies.shape)
 
         # Initialize multi-view score accumulation
-        score_sum = np.zeros((P_w.shape[0], P_w.shape[1]), dtype=np.float64)
-        score_count = np.zeros((P_w.shape[0], P_w.shape[1]), dtype=np.int32)
+        score_sum = np.zeros(
+            (num_pixels, num_searches),
+            dtype=np.float64
+        )
 
-        for view_idx, (img, K, R_wc, C_w) in enumerate(neighbors):
+        score_count = np.zeros(
+            (num_pixels, num_searches),
+            dtype=np.int32
+        )
 
-            # Transform into coordinates in neighbor camera
-            P_c_neighbor = (P_w - C_w[None, None, :]) @ R_wc # (Hs*Ws, N, 3)
+        for view_idx, (img, _, _, _) in enumerate(neighbors):
 
-            # Keep points in front of the camera
-            positive_depth = P_c_neighbor[:, :, 2] > 0
-            pixel_indices, depth_indices = np.where(positive_depth)
+            # Pass configurations to the scorer
+            config = {}
+            config["HW"] = (H, W)
 
-            if len(pixel_indices) == 0:
-                if self.debug:
-                    print(f"View {view_idx}: no points in front of camera")
-                continue
+            # Homographies for this neighboring camera
+            # Shape: (D, 3, 3)
+            H_depths = homographies[view_idx]
 
-            # Project into source image
-            projected_h = P_c_neighbor[pixel_indices, depth_indices, :] @ K.T # (valid_indices, 3)
-    
-            projected = projected_h[:, :2] / projected_h[:, 2:3]
-
-            ref_pixels = pixels[:2, pixel_indices].T
-
-            scores = self.scorer.compute_consistency_score(
+            # Compute warped ZNCC
+            # Expected output shape: (P, D)
+            scores = self.scorer.compute_consistency_scores(
                 ref_img,
                 img,
                 ref_pixels,
-                projected
-            ) # (pixel_indices,)
-        
+                H_depths,
+                config
+            )
+
+            if scores.shape != (num_pixels, num_searches):
+                raise ValueError(
+                    "Unexpected scorer output shape: "
+                    f"{scores.shape}. Expected "
+                    f"{(num_pixels, num_searches)}."
+                )
+
             valid_scores = np.isfinite(scores)
 
-            np.add.at(
-                score_sum,
-                (pixel_indices[valid_scores], depth_indices[valid_scores]),
-                scores[valid_scores]
+            score_sum += np.where(
+                valid_scores,
+                scores,
+                0.0
             )
 
-            np.add.at(
-                score_count,
-                (pixel_indices[valid_scores], depth_indices[valid_scores]),
-                1
-            )
-    
-        # Average scores across source views
+            score_count += valid_scores.astype(np.int32)
+
+            if self.debug:
+                print(
+                    f"View {view_idx}: "
+                    f"valid scores = {valid_scores.sum()}"
+                )
+
         scores = np.full(
-            (P_w.shape[0], P_w.shape[1]),
+            (num_pixels, num_searches),
             -np.inf,
             dtype=np.float64
         )
@@ -118,23 +177,26 @@ class DepthEstimation:
         # Require at least 2 valid neighboring views
         valid = score_count >= 2
 
-        scores[valid] = score_sum[valid] / score_count[valid]
+        scores[valid] = (
+            score_sum[valid] / score_count[valid]
+        )
 
         # Winner-takes-all depth selection
         best_idx = np.argmax(scores, axis=1)
 
-        best_depths = depths[
-            np.arange(len(best_idx)),
+        best_depths = depths[best_idx]
+
+        best_scores = scores[
+            np.arange(num_pixels),
             best_idx
         ]
 
-        best_scores = scores[np.arange(len(best_idx)), best_idx]
-
-        # Mark pixels without valid depth hypotheses
+        # Reject unreliable depth estimates
         has_valid_depth = (
-            (score_count >= 2).any(axis=1)
+            valid.any(axis=1)
             & (best_scores >= self.scorer.threshold)
         )
+
         best_depths[~has_valid_depth] = np.nan
 
         # Restore sampled image dimensions

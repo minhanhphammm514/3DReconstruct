@@ -72,12 +72,28 @@ To customize the reconstruction:
 ```bash
 uv run three-d-reconstruct data/recording \
     --frame-step 1 \
+    --scorer grayscale \
+    --patch-size 5 \
+    --zncc-threshold 0.7071 \
     --min-depth 0.1 \
     --max-depth 1.0 \
     --num-searches 200 \
     --pixel-step 8 \
     --neighbor-offset 2 \
     --num-neighbors 4
+```
+
+The `--scorer` option selects the photometric consistency method. Available options depend on the implementations included in the project:
+
+- `grayscale`: Grayscale square-patch ZNCC (default).
+- `rgb`: RGB square-patch ZNCC.
+- `warped-grayscale`: Grayscale ZNCC using geometrically warped patches.
+- `warped-rgb`: RGB ZNCC using geometrically warped patches.
+
+For example, to use RGB square-patch ZNCC:
+
+```bash
+uv run three-d-reconstruct data/recording --scorer rgb
 ```
 
 Each reconstruction run is saved in a dedicated output directory named after the input recording:
@@ -148,7 +164,7 @@ uv run three-d-reconstruct-view --help
 The pipeline produces:
 
 - **Depth maps:** Floating-point depth estimates saved as `.npy` files.
-- **Configuration:** A text file recording the reconstruction parameters.
+- **Configuration:** A text file recording the reconstruction parameters, including the selected photo-consistency scorer.
 - **Point cloud:** A colored 3D point cloud in PLY format, containing 3D coordinates and corresponding RGB colors.
 
 The point cloud can be visualized using Open3D, CloudCompare, or MeshLab.
