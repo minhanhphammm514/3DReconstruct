@@ -25,6 +25,7 @@ three-d-inference-distance = "three_d_inference.distance_estimation:main"
 [project.optional-dependencies]
 visualization = [
     "open3d>=0.20.0",
+    "plyfile==1.1.5",
 ]
 
 [build-system]

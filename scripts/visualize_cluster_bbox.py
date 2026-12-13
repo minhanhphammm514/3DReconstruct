@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 import open3d as o3d
+import numpy as np
 
 
 def parse_args():
@@ -32,6 +33,13 @@ def load_cluster(cluster_dir):
             raise FileNotFoundError(f"Missing file: {path}")
 
     pcd = o3d.io.read_point_cloud(str(cluster_path))
+    # Remove invalid normals if present
+    if pcd.has_normals():
+        normals = np.asarray(pcd.normals)
+
+        if not np.all(np.isfinite(normals)) or np.allclose(normals, 0):
+            print("Warning: Invalid normals detected. Removing normals.")
+            pcd.normals = o3d.utility.Vector3dVector()
     obb = o3d.io.read_line_set(str(obb_path))
 
     with open(result_path, "r", encoding="utf-8") as f:
@@ -105,13 +113,23 @@ def visualize_cluster(cluster_dir):
     )
 
     # Display the cluster and its bounding box together.
-    o3d.visualization.draw_geometries(
-        [pcd, obb],
+    vis = o3d.visualization.Visualizer()
+    vis.create_window(
         window_name=window_name,
         width=1280,
-        height=800,
-        mesh_show_wireframe=True
+        height=800
     )
+
+    vis.add_geometry(pcd)
+    vis.add_geometry(obb)
+
+    # Set black background
+    render_option = vis.get_render_option()
+    render_option.background_color = np.array([0.12, 0.15, 0.20])
+
+    # Display
+    vis.run()
+    vis.destroy_window()
 
 
 def main():
