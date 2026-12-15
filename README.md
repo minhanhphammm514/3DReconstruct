@@ -190,14 +190,14 @@ The distance estimation results include the cluster geometry, OBB, camera-relati
 
 ### 6. Run 3D Gaussian Splatting (Kaggle GPU notebook)
 
-The 3DGS implementation requires a CUDA-enabled NVIDIA GPU. If you do not have a compatible local GPU, use the provided notebook on Kaggle:
+The 3DGS implementation requires a CUDA-enabled NVIDIA GPU. If you do not have a local GPU (like me), use the provided notebook on Kaggle:
 
 `src/kaggle_notebook/3DGS_run_kaggle.ipynb`
 
 #### 6.1. Set up Kaggle
 
 1. Create a Kaggle notebook and import the provided `.ipynb` file.
-2. In notebook settings, select a GPU accelerator (e.g. T4) and enable Internet access for dependency installation and the interactive viewer.
+2. In notebook settings, select a GPU accelerator and enable Internet access for dependency installation and the interactive viewer.
 3. Upload the repository and recording as Kaggle datasets, then attach them to the notebook using **Add Input**.
 4. Copy the project and recording into `/kaggle/working/`, which is writable. Replace the original notebook's dataset paths with your own paths. For example, if the attached project dataset contains the repository contents and the recording dataset contains the recording files:
 
@@ -234,11 +234,11 @@ from gsplat.cuda._backend import _C
 assert _C is not None
 ```
 
-The first import may take several minutes while `gsplat` compiles its CUDA extension. Use Kaggle's CUDA-enabled PyTorch installation. If CUDA is unavailable, check the accelerator settings before continuing.
+The first import may take several minutes while `gsplat` compiles its CUDA extension.
 
 #### 6.3. Train the Gaussian models
 
-The standalone pipeline initializes Gaussians from sampled image pixels and random depths using ARKit camera poses. It does not require running MVS first. The notebook contains three experiments with the same training settings:
+The pipeline initializes Gaussians from sampled image pixels and random depths using ARKit camera poses. It does not require running MVS first. The notebook contains three experiments with the same training settings:
 
 | Experiment | Initial Gaussians | Adaptive density control | Output directory |
 | --- | ---: | --- | --- |
@@ -273,7 +273,7 @@ The standalone pipeline initializes Gaussians from sampled image pixels and rand
     --num-points 103000 --min-depth 0.1 --max-depth 1.0
 ```
 
-These commands reproduce the settings in the provided notebook. `--adaptive` enables density control; without it, the Gaussian count stays fixed. The final adaptive count depends on training. The CLI reserves every eighth sampled frame (starting at index zero) for evaluation and trains on the remaining frames. If GPU memory is insufficient, reduce `--max-width` or `--num-points`.
+These commands reproduce the settings in the provided notebook. `--adaptive` enables density control; without it, the Gaussian count stays fixed. The final adaptive count depends on training. The CLI reserves every eighth sampled frame (starting at index zero) for evaluation and trains on the remaining frames.
 
 #### 6.4. Evaluate and export
 
@@ -297,8 +297,6 @@ After each training cell, run its corresponding PLY export cell in the notebook.
 #### 6.5. Interactive visualization and saving results
 
 Run the viewer cell immediately after the corresponding PLY export cell. The notebook uses `@mkkellogg/gaussian-splats-3d` to display the Gaussian scene interactively in the browser. Use the mouse to explore different viewpoints. The viewer requires browser WebGL support and access to the JavaScript CDN.
-
-Save or download the checkpoints, exported PLY files and evaluation results from `/kaggle/working/` before ending the session. A saved Gaussian PLY can be opened in a compatible Gaussian Splatting viewer without retraining or loading the PyTorch checkpoint.
 
 ## Output
 
