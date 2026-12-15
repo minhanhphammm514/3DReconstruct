@@ -188,6 +188,12 @@ The OBB provides three oriented extents that describe the reconstructed cluster'
 
 The distance estimation results include the cluster geometry, OBB, camera-relative measurements, and corresponding visualizations.
 
+### 6. Run 3D Gaussian Splatting (Kaggle GPU notebook)
+
+The 3DGS implementation requires a CUDA-enabled NVIDIA GPU. If you do not have a compatible local GPU, use the provided notebook on Kaggle:
+
+`src/kaggle_notebook/3DGS_run_kaggle.ipynb`
+
 #### 6.1. Set up Kaggle
 
 1. Create a Kaggle notebook and import the provided `.ipynb` file.
